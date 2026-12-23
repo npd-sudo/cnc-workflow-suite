@@ -124,29 +124,38 @@ function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') 
 
 // Minimal ASCII-safe PDF generator (zero external dependencies)
 function buildSimplePdf(title, lines) {
-  const sanitize = (str) =>
-    String(str || '')
+  const esc = (s) =>
+    String(s || '')
       .replace(/[^\x20-\x7E]/g, '?')
       .replace(/\\/g, '\\\\')
-      .replace(/\(/g, '\\(') .replace(/\)/g, '\\)');
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)');
 
-  const contentLines = [
+  const stream = [
     'BT',
     '/F1 16 Tf',
     '40 790 Td',
-    `(${sanitize(title)}) Tj`,
+    `(${esc(title)}) Tj`,
     '/F1 10 Tf',
     '0 -24 Td',
-    ...lines.slice(0, 48).map((l) => `(${sanitize(l)}) Tj 0 -14 Td`),
+    ...lines.slice(0, 48).map((l) => `(${esc(l)}) Tj 0 -14 Td`),
     'ET',
   ].join('\n');
 
-  const objects = [
-    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
-    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
-    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj',
-    '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
-    `5 0 obj << /Length ${contentLines.length} >> stream\n${contentLines}\nendstream endobj`,
-  ];
+  const body =
+    `1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n` +
+    `2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n` +
+    `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n` +
+    `4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n` +
+    `5 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj\n`;
 
-  let pdf = '%PDF-
+  const header = '%PDF-1.4\n';
+  const xrefOffset = header.length + body.length;
+  const trailer =
+    `xref\n0 6\n0000000000 65535 f \n` +
+    `0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n0000000312 00000 n \n` +
+    `trailer << /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+  return new Blob([header + body + trailer], { type: 'application/pdf' });
+}
+
