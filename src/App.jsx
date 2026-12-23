@@ -158,4 +158,5 @@ function buildSimplePdf(title, lines) {
 
   return new Blob([header + body + trailer], { type: 'application/pdf' });
 }
+export default App;
 
